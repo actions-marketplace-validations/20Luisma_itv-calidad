@@ -49,6 +49,7 @@ Detecta automáticamente tu proyecto (**Node/TS, PHP, Python, .NET/C#, Go o Flut
 - **Mide el alcance y confianza del diagnóstico (`Inspección completa`, `Inspección parcial` o `Solo diagnóstico estático`):** nunca confunde *"0 fallos en lo poco que se pudo medir"* con *"listo para producción"*, avisando explícitamente qué capas críticas faltan (tipos, tests o E2E).
 - **Genera un Checklist de Tranquilidad / Diligencia Debida en Seguridad** (basado en OWASP ASVS Nivel 1 y medidas técnicas del Art. 32 RGPD) y te permite **exportar la evidencia fechada en Markdown (`.md`), JSON (`.json`) o SARIF 2.1.0 (`.sarif`)**.
 - **Perfil opcional de Compliance Técnico UE (`--compliance eu`, apagado por defecto):** disponible en CLI, `itv.config.json`, GitHub Action y mediante checkbox en la **Extensión VS Code, MCP App y Dashboard Web**; añade avisos orientativos (`warn`, nunca bloqueantes) para trackers sin CMP (**RGPD / ePrivacy**), formularios con datos personales sin privacidad (**RGPD**), integraciones de IA en vistas web sin aviso de transparencia (**EU AI Act**) y pasarelas de pago sin aviso legal (**LSSI-CE**), enlazando **EAA** con la Estación 6 (WCAG 2.1 AA).
+- **Controles locales de cumplimiento legal, licencias y PII (Estación 4, Issue #36):** 100 % locales y sin red, en modo `OBSERVACIONES` por defecto (configurables vía `legalChecks` en `itv.config.json` con `enabled`, `requireLegalFiles` y `failOnFindings`): verifica presencia de `LICENSE` y `SECURITY.md`, detecta licencias copyleft fuertes (`AGPL`/`GPL`) en dependencias de ejecución de `package-lock.json` y `composer.lock` en proyectos permisivos/propietarios, escanea PII accidental (DNI/NIE con dígito de control módulo 23, correos fuera de dominios reservados y teléfonos `+34`) y recuerda atribuir fuentes al consumir datasets públicos oficiales. *Verificación técnica de diligencia debida: no sustituye asesoramiento jurídico formal.*
 - **Cabina visual embebida en tu IDE (MCP App):** al ejecutar `run_itv` en Antigravity, se renderiza directo en el chat (y en el panel lateral **`+`**) una cabina dark interactiva con semáforo LED, escaneo animado, detalle por estación, re-escaneo en 1 clic y botón **"Arreglar con agente"**.
 
 ### Lo que NO hace (transparencia ante todo)
@@ -91,7 +92,7 @@ npx -y itv-calidad --mcp
 
 **En GitHub Actions (comentario automático en Pull Requests):**
 ```yaml
-- uses: 20Luisma/itv-calidad@v1.9.0
+- uses: 20Luisma/itv-calidad@v1.10.0
   with:
     min-coverage: '75'
     lang: 'es'
@@ -234,7 +235,7 @@ Además del MCP App, puedes instalar la **extensión nativa de barra lateral** (
 | **1** | **Sintaxis y configuración** | Que el código parsee sin errores y los manifiestos estén sanos | `JSON.parse(package.json)`, `npm run lint` o `node --check`, `composer validate --strict`, `php -l`, `python3 -m py_compile` |
 | **2** | **Análisis estático de tipos** | Bugs de tipos, nulos o firmas rotas antes de ejecutar | `tsc --noEmit`, `vendor/bin/phpstan analyse`, `mypy .` / `ruff check .` |
 | **3** | **Tests y cobertura** | Suite local automática + *coverage gate* configurable (default `75%`) | `npm run test:coverage` / `npm test`, `vendor/bin/phpunit` / `composer test`, `pytest -q` |
-| **4** | **Seguridad, CVEs y Diligencia Debida** | CVEs en dependencias + escáner de credenciales, IPs `http://`, `eval()`, `shell: true` + Checklist OWASP/RGPD | `npm audit`, `composer audit`, `pip-audit` + escáneres locales propios |
+| **4** | **Seguridad, CVEs y Diligencia Debida** | CVEs en dependencias + escáner de credenciales, IPs `http://`, `eval()`, `shell: true` + Checklist OWASP/RGPD + archivos legales (`LICENSE`/`SECURITY.md`), licencias `AGPL`/`GPL`, PII accidental y atribución de datos públicos | `npm audit`, `composer audit`, `pip-audit` + escáneres locales propios (`legalChecks` en `itv.config.json`) |
 | **5** | **Pruebas E2E en navegador** | Flujos reales de usuario y casos negativos si el repo tiene suite E2E | `npm run test:e2e`, `npm run e2e` o `playwright test` |
 | **6** | **Accesibilidad y calidad UI** | Cumplimiento WCAG 2.1 AA en vistas y/o URL viva | `npm run test:a11y` / `a11y`, `pa11y --standard WCAG2AA <url>` + escáner estático en `.html`, `.htm`, `.php`, `.jsx`, `.tsx`, `.vue` (`lang`, `alt`, `label`, `button`, `a`, saltos de headings) |
 | **7** | **Deuda Técnica y Observabilidad (Sonar / Sentry / GitHub)** | Análisis local ligero (archivos grandes, complejidad, duplicados DRY, `debugger`/`var_dump`) + auditoría estática Sentry/logs + **integración opcional en vivo con SonarCloud, Sentry y GitHub Security** | Análisis local (0 cuentas) + API opcional SonarCloud / Sentry / GitHub vía `.env` |
@@ -283,6 +284,36 @@ Además de auditar CVEs y secretos, la Estación 4 genera un reporte de diligenc
 
 El propio proyecto sigue Clean Architecture ligera, separación estricta HTML/CSS/JS (con CSP sin inline scripts ni inline styles) y pasa su propia ITV **7/7 APTO**:
 
+```mermaid
+flowchart LR
+  subgraph Interfaces["Interfaces (mismo núcleo)"]
+    CLI["CLI / Hook pre-push"]
+    MCP["MCP Server + MCP App"]
+    EXT["Extensión VS Code / Open VSX"]
+    WEB["Dashboard Web SSE"]
+    CI["GitHub Action / Docker (:ro)"]
+  end
+
+  APP["Aplicación (DetectRepoStack · RunItvInspection)"]
+  DOM["Dominio Puro (types · catalog · report)"]
+  INF["Infraestructura (SafeCommandExecutor · 7 Estaciones · Escáneres)"]
+  OUT["Salidas (Markdown · JSON + skipReasonCode · SARIF 2.1.0)"]
+
+  CLI --> APP
+  MCP --> APP
+  EXT --> APP
+  WEB --> APP
+  CI --> APP
+  APP --> DOM
+  APP --> INF
+  INF --> OUT
+```
+
+**Decisiones técnicas clave:**
+- **Ejecución segura y solo lectura:** `SafeCommandExecutor` usa `spawn` con `shell: false`, argumentos en array, timeouts y `AbortSignal`; nunca modifica archivos del repositorio inspeccionado.
+- **Reducción de falsos positivos:** validación real de dígito de control (módulo 23) en DNI/NIE españoles, exclusión de dominios reservados (`@example.com`, `@test.local`) y omisión de licencias duales permisivas o `devDependencies` al revisar `AGPL`/`GPL`.
+- **Doble barrera local + CI:** el hook `pre-push` frena fallos en segundos antes de subir código, y la GitHub Action oficial (con exportación **SARIF 2.1.0** y `skipReasonCode` estable) repite las 7 estaciones en CI sin posibilidad de saltárselas con `--no-verify`.
+
 - `src/domain/` — Tipos puros, catálogo de estaciones y cálculo de veredictos (sin dependencias de Node/HTTP).
 - `src/application/` — `DetectRepoStack`, `RunItvInspection` (orquestador + cámara lenta + eventos) y `ExportReportMarkdown`.
 - `src/infrastructure/` — `SafeCommandExecutor` (`spawn` con `shell: false` y timeouts), `RepoFileWalker` (solo lectura), escáneres locales, clientes opcionales (SonarCloud, Sentry, GitHub) y las 7 estaciones.
@@ -302,6 +333,7 @@ npm run itv -- . --fast # Auto-inspección 7/7 de la propia ITV
 - [docs/adr/ADR-001-arquitectura-itv-didactica.md](docs/adr/ADR-001-arquitectura-itv-didactica.md) — Decisión arquitectónica inicial.
 - [docs/adr/ADR-002-checklist-diligencia-debida-seguridad.md](docs/adr/ADR-002-checklist-diligencia-debida-seguridad.md) — Checklist de Tranquilidad / Diligencia Debida.
 - [docs/adr/ADR-003-estacion-7-sonar-observabilidad.md](docs/adr/ADR-003-estacion-7-sonar-observabilidad.md) — Estación 7: Calidad Sonar y Observabilidad (Sentry).
+- [docs/adr/ADR-004-estacion-4-cumplimiento-legal-licencias-pii.md](docs/adr/ADR-004-estacion-4-cumplimiento-legal-licencias-pii.md) — Estación 4: Cumplimiento legal, licencias, PII y atribución de fuentes.
 
 ---
 

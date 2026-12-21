@@ -49,6 +49,7 @@ Auto-detects your stack (**Node/TS, PHP, Python, .NET/C#, Go, or Flutter/Dart**)
 - **Reports diagnostic scope & confidence (`Full inspection`, `Partial inspection`, or `Static diagnostic only`):** never confuses *"0 failures in partial checks"* with *"production-ready"*, explicitly listing missing critical layers (types, tests, or E2E).
 - **Generates a Security Due-Diligence Checklist** (based on OWASP ASVS Level 1 and GDPR Art. 32 technical controls) with timestamped **Markdown (`.md`), JSON (`.json`), and SARIF 2.1.0 (`.sarif`) evidence export**.
 - **Optional EU Technical Compliance Profile (`--compliance eu`, off by default):** available across CLI, `itv.config.json`, GitHub Action, and via a synced checkbox in the **VS Code Extension, MCP App, and Local Web Dashboard**; adds non-blocking orientative warnings (`warn`) for third-party trackers without CMP (**GDPR / ePrivacy**), PII forms without privacy notice (**GDPR**), AI SDKs in web UIs without transparency notice (**EU AI Act**), and payment gateways without legal links (**LSSI-CE**), pairing **EAA** with Station 6 (WCAG 2.1 AA).
+- **Local legal, license & PII checks (Station 4, Issue #36):** 100% local and offline, emitted as non-blocking warnings (`OBSERVACIONES`) by default (configurable via `legalChecks` in `itv.config.json`: `enabled`, `requireLegalFiles`, `failOnFindings`): checks for `LICENSE` and `SECURITY.md`, flags strong copyleft (`AGPL`/`GPL`) runtime dependencies in `package-lock.json` / `composer.lock` for permissive or proprietary projects, scans for accidental PII (Spanish DNI/NIE with modulo-23 checksum, non-reserved email addresses, and `+34` phone numbers), and checks for visible source attribution when official public datasets are consumed. *Technical due-diligence check only — does not constitute formal legal advice.*
 - **Embedded interactive cockpit inside your IDE (MCP App & VS Code Extension):** dark-mode traffic light, animated station scan, jump-to-file/line findings tree, encrypted `SecretStorage` integrations panel, and one-click *"Fix with agent"* prompt.
 
 ### What it does NOT do (full transparency)
@@ -91,7 +92,7 @@ npx -y itv-calidad --mcp
 
 **In GitHub Actions (automated sticky PR summary comment):**
 ```yaml
-- uses: 20Luisma/itv-calidad@v1.9.0
+- uses: 20Luisma/itv-calidad@v1.10.0
   with:
     min-coverage: '75'
     lang: 'en'
@@ -221,7 +222,7 @@ Install the native sidebar extension with a dedicated shield icon in the Activit
 | **1** | **Syntax & Config** | Code parses cleanly and project manifests are valid | `JSON.parse(package.json)`, `npm run lint` / `node --check`, `composer validate --strict`, `php -l`, `python3 -m py_compile` |
 | **2** | **Static Type Analysis** | Type bugs, null safety, and broken contracts before runtime | `tsc --noEmit`, `vendor/bin/phpstan analyse`, `mypy .` / `ruff check .` |
 | **3** | **Tests & Coverage** | Automated local test suite + configurable coverage gate (default `75%`) | `npm run test:coverage` / `npm test`, `vendor/bin/phpunit`, `pytest -q` |
-| **4** | **Security, CVEs & Due Diligence** | Dependency CVEs + hardcoded secret/IP/`eval()`/`shell: true` scanner + OWASP/GDPR checklist | `npm audit`, `composer audit`, `pip-audit` + built-in local scanners |
+| **4** | **Security, CVEs & Due Diligence** | Dependency CVEs + hardcoded secret/IP/`eval()`/`shell: true` scanner + OWASP/GDPR checklist + legal files (`LICENSE`/`SECURITY.md`), `AGPL`/`GPL` license check, accidental PII, and public dataset attribution | `npm audit`, `composer audit`, `pip-audit` + built-in local scanners (`legalChecks` in `itv.config.json`) |
 | **5** | **Browser E2E Tests** | Real user flows and negative paths if the repo includes E2E tests | `npm run test:e2e`, `npm run e2e`, or `playwright test` |
 | **6** | **Accessibility & UI Quality** | WCAG 2.1 AA compliance on views and/or live local URL | `npm run test:a11y`, `pa11y --standard WCAG2AA <url>` + static scanner on `.html/.htm/.php/.jsx/.tsx/.vue` |
 | **7** | **Code Health & Observability** | Local static analysis (large files, cyclomatic complexity, DRY duplicates, `debugger`/`var_dump`, Sentry/log checks) + **optional live SonarCloud, Sentry & GitHub Security connectors** | Local scanner (0 accounts) + optional API integration via `.env` / `SecretStorage` |
@@ -231,6 +232,36 @@ Install the native sidebar extension with a dedicated shield icon in the Activit
 ## Architecture & Self-Inspection
 
 This repository follows lightweight Clean Architecture, strict HTML/CSS/JS separation (strict CSP with no unsafe inline logic), and passes its own **7/7 APTO** inspection:
+
+```mermaid
+flowchart LR
+  subgraph Interfaces["Interfaces (shared core)"]
+    CLI["CLI / pre-push Hook"]
+    MCP["MCP Server + MCP App"]
+    EXT["VS Code / Open VSX Extension"]
+    WEB["Local Web Dashboard (SSE)"]
+    CI["GitHub Action / Docker (:ro)"]
+  end
+
+  APP["Application (DetectRepoStack · RunItvInspection)"]
+  DOM["Pure Domain (types · catalog · report)"]
+  INF["Infrastructure (SafeCommandExecutor · 7 Stations · Scanners)"]
+  OUT["Outputs (Markdown · JSON + skipReasonCode · SARIF 2.1.0)"]
+
+  CLI --> APP
+  MCP --> APP
+  EXT --> APP
+  WEB --> APP
+  CI --> APP
+  APP --> DOM
+  APP --> INF
+  INF --> OUT
+```
+
+**Key engineering decisions:**
+- **Safe read-only execution:** `SafeCommandExecutor` invokes processes via `spawn` with `shell: false`, array arguments, strict timeouts, and `AbortSignal`; never modifies files in the target repository.
+- **Low false-positive heuristics:** real modulo-23 checksum validation for Spanish DNI/NIE identifiers, reserved-domain exclusions (`@example.com`, `@test.local`), and dual-permissive/`devDependencies` exemptions when checking `AGPL`/`GPL` conflicts.
+- **Dual local + CI gate:** the portable `pre-push` hook provides instant local feedback before pushing, while the official GitHub Action (with **SARIF 2.1.0** export and stable `skipReasonCode` enums) enforces the same 7 stations in CI where `--no-verify` cannot bypass them.
 
 - `src/domain/` — Pure types, station catalog, and verdict calculation (zero Node/HTTP dependencies).
 - `src/application/` — `DetectRepoStack`, `RunItvInspection`, and `ExportReportMarkdown`.
@@ -248,6 +279,7 @@ npm run itv -- . --fast # 7/7 self-inspection
 ## Technical Documentation
 - [AGENTS.md](AGENTS.md) — Engineering protocol and project contracts.
 - [SECURITY.md](SECURITY.md) — Safe execution policy and threat model for trusted repositories.
+- [docs/adr/ADR-004-estacion-4-cumplimiento-legal-licencias-pii.md](docs/adr/ADR-004-estacion-4-cumplimiento-legal-licencias-pii.md) — Station 4: Local legal, license, PII, and dataset attribution checks.
 
 ---
 
