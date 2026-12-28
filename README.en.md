@@ -22,7 +22,7 @@ npx -y itv-calidad . --fast --lang en
 Auto-detects your stack (**Node/TS, PHP, Python, .NET/C#, Go, or Flutter/Dart**) and checks **syntax, static types, tests, leaked secrets, dependency CVEs, WCAG accessibility, and code health** before you push. **Never modifies or deletes any file.**
 
 - 🧩 **Prefer a visual sidebar in your IDE?** [Install on VS Code](https://marketplace.visualstudio.com/items?itemName=20luisma.itv-calidad-vscode) · [Install on Cursor / Windsurf / Antigravity](https://open-vsx.org/extension/20luisma/itv-calidad-vscode)
-- 🤖 **Using AI agents (MCP) or GitHub Actions?** Add `npx -y itv-calidad --mcp` or `uses: 20Luisma/itv-calidad@v1.12.0`.
+- 🤖 **Using AI agents (MCP) or GitHub Actions?** Add `npx -y itv-calidad --mcp` or `uses: 20Luisma/itv-calidad@v1.14.0`.
 
 ![Live demo of the ITV de Código VS Code sidebar extension (7 stations + traffic light + findings tree)](docs/assets/itv-vscode-demo.gif)
 
@@ -34,7 +34,7 @@ Auto-detects your stack (**Node/TS, PHP, Python, .NET/C#, Go, or Flutter/Dart**)
 | **Visual traffic-light sidebar in your IDE** | **VS Code / Open VSX Extension** | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=20luisma.itv-calidad-vscode) · [Open VSX](https://open-vsx.org/extension/20luisma/itv-calidad-vscode) |
 | **Have your AI agent run it before pushing** | **MCP Server + MCP App** | `npx -y itv-calidad --mcp` ([setup guide](#option-1--interactive-mcp-app--mcp-server-antigravity-cursor-claude-code)) |
 | **Block bad `git push` automatically** | **Portable `pre-push` hook (0 tokens)** | `npx -y itv-calidad --init-hook` |
-| **Post sticky reports on Pull Requests** | **Official GitHub Action** | `uses: 20Luisma/itv-calidad@v1.12.0` |
+| **Post sticky reports on Pull Requests** | **Official GitHub Action** | `uses: 20Luisma/itv-calidad@v1.14.0` |
 | **Run isolated in a read-only container (`:ro`)** | **Docker Image (GHCR)** | `docker run --rm -v "$PWD":/repo:ro ghcr.io/20luisma/itv-calidad /repo --fast --lang en` |
 | **Install as an Agent Skill (Claude · Codex · Gemini)** | **Agent Skill (`SKILL.md`)** | `npx skills add 20Luisma/itv-calidad` |
 
@@ -51,6 +51,7 @@ Auto-detects your stack (**Node/TS, PHP, Python, .NET/C#, Go, or Flutter/Dart**)
 - **Optional EU Technical Compliance Profile (`--compliance eu`, off by default):** available across CLI, `itv.config.json`, GitHub Action, and via a synced checkbox in the **VS Code Extension, MCP App, and Local Web Dashboard**; adds non-blocking orientative warnings (`warn`) for third-party trackers without CMP (**GDPR / ePrivacy**), PII forms without privacy notice (**GDPR**), AI SDKs in web UIs without transparency notice (**EU AI Act**), and payment gateways without legal links (**LSSI-CE**), pairing **EAA** with Station 6 (WCAG 2.1 AA).
 - **Local legal, license & PII checks (Station 4, Issue #36):** 100% local and offline, emitted as non-blocking warnings (`OBSERVACIONES`) by default (configurable via `legalChecks` in `itv.config.json`: `enabled`, `requireLegalFiles`, `failOnFindings`): checks for `LICENSE` and `SECURITY.md`, flags strong copyleft (`AGPL`/`GPL`) runtime dependencies in `package-lock.json` / `composer.lock` for permissive or proprietary projects, scans for accidental PII (Spanish DNI/NIE with modulo-23 checksum, non-reserved email addresses, and `+34` phone numbers), and checks for visible source attribution when official public datasets are consumed. *Technical due-diligence check only — does not constitute formal legal advice.*
 - **Guided domain invariant audit (`--domain-brief` / MCP `prepare_domain_invariant_audit`, Issue #39):** generates a read-only, zero-API-key deterministic brief (prioritized `git diff` and domain files, 5 business-logic risk heuristics, detected native test runner, and `Input -> Expected -> Actual -> Determinism` template) so your IDE agent writes and runs reproducible adversarial regression tests without slowing down the `pre-push` hook.
+- **Declarative data & business invariants engine (`itv.invariants.json` / MCP `audit_data_invariants`, Issue #41):** 100% local, offline, and backwards-compatible (zero overhead when `itv.invariants.json` is absent). Evaluates 6 rule families on local JSON/NDJSON (`foreign_key`, `sum_equals`/`expression` without `eval()`, `range`/`enum`, `unique`, `string_hygiene`, and median/MAD `group_outlier`), supports safe `customCommand` / `test:invariants` hooks, and separates blocking errors (`DESFAVORABLE`) from warnings (`OBSERVACIONES`).
 - **Embedded interactive cockpit inside your IDE (MCP App & VS Code Extension):** dark-mode traffic light, animated station scan, jump-to-file/line findings tree, encrypted `SecretStorage` integrations panel, and one-click *"Fix with agent"* prompt.
 
 ### What it does NOT do (full transparency)
@@ -93,7 +94,7 @@ npx -y itv-calidad --mcp
 
 **In GitHub Actions (automated sticky PR summary comment):**
 ```yaml
-- uses: 20Luisma/itv-calidad@v1.12.0
+- uses: 20Luisma/itv-calidad@v1.14.0
   with:
     min-coverage: '75'
     lang: 'en'
@@ -163,6 +164,7 @@ Before any `git push` to `main`, stable tag creation, or production deployment:
 | `list_itv_stations` | Lists all 7 stations and their technical scope without executing commands. |
 | `prepare_domain_invariant_audit` | Generates a read-only deterministic domain invariant audit brief (0 API keys) with prioritized files, detected native test runner, and adversarial test proposals (`es`/`en`). |
 | `audit_domain_invariants` *(MCP Prompt)* | Guides the agent step by step to write and run deterministic adversarial tests in the native test runner and report only reproduced failures (`Input -> Expected -> Actual -> Determinism`). |
+| `audit_data_invariants` | Evaluates declarative rules from `itv.invariants.json` on local JSON/NDJSON files (and optional `test:invariants` / `customCommand`) in read-only mode with 0 API keys. |
 | `itv-pre-push-gate` *(MCP Prompt + Resource)* | Serves the official `SKILL.md` workflow directly from the MCP server (`skill://itv-calidad/itv-pre-push-gate/SKILL.md` and `/itv-calidad:itv-pre-push-gate` prompt in Claude Code, VS Code, Cursor, and Antigravity). |
 
 ---
@@ -192,6 +194,10 @@ npm run itv -- /path/to/your/project --fast --compliance eu
 # (Optional) Generate a read-only domain invariant audit brief (0 API keys)
 npm run itv -- /path/to/your/project --domain-brief --lang en
 npm run itv -- /path/to/your/project --domain-brief --json --diff-base main --lang en
+
+# (Optional) Validate declarative local data invariants (itv.invariants.json)
+npm run itv -- /path/to/your/project --invariants --lang en
+npm run itv -- /path/to/your/project --invariants --json --lang en
 ```
 
 The `--json` report includes `"schemaVersion": "1.0.0"`. To block CI when a station skips a check because no test suite is configured, add this policy to `itv.config.json` or `.itvrc.json`.
@@ -224,9 +230,9 @@ Install the native sidebar extension with a dedicated shield icon in the Activit
 - **Build & install local `.vsix` (Antigravity, Cursor, Windsurf, VS Code):**
   ```bash
   npm run build:vscode
-  # Outputs: dist/itv-calidad-vscode-1.12.0.vsix
+  # Outputs: dist/itv-calidad-vscode-1.14.0.vsix
   ```
-  Then in your IDE: `Cmd/Ctrl + Shift + P` → **Install from VSIX…** → select `dist/itv-calidad-vscode-1.12.0.vsix`.
+  Then in your IDE: `Cmd/Ctrl + Shift + P` → **Install from VSIX…** → select `dist/itv-calidad-vscode-1.14.0.vsix`.
 
 ---
 
@@ -296,6 +302,7 @@ npm run itv -- . --fast # 7/7 self-inspection
 - [SECURITY.md](SECURITY.md) — Safe execution policy and threat model for trusted repositories.
 - [docs/adr/ADR-004-estacion-4-cumplimiento-legal-licencias-pii.md](docs/adr/ADR-004-estacion-4-cumplimiento-legal-licencias-pii.md) — Station 4: Local legal, license, PII, and dataset attribution checks.
 - [docs/adr/ADR-005-auditoria-guiada-invariantes-dominio.md](docs/adr/ADR-005-auditoria-guiada-invariantes-dominio.md) — Guided domain invariant audit brief and adversarial regression testing (0 API keys).
+- [docs/adr/ADR-006-motor-declarativo-invariantes-datos.md](docs/adr/ADR-006-motor-declarativo-invariantes-datos.md) — Declarative data & business invariants engine (`itv.invariants.json`).
 
 ---
 
